@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
-use p12::PFX;
+use log::error;
+use p12_keystore::Pkcs12Archive;
 use rustls::{
     client::verify_server_name,
     crypto::CryptoProvider,
@@ -17,9 +18,20 @@ pub struct ParsedCert {
 
 impl ParsedCert {
     pub fn from_p12(p12: &[u8], password: &str) -> Option<ParsedCert> {
-        let pfx = PFX::parse(p12).ok()?;
-        let key = PrivatePkcs8KeyDer::from(pfx.key_bags(password).ok()?.pop()?).into();
-        let certs: Vec<CertificateDer> = pfx.cert_x509_bags(password).ok()?.into_iter().map(CertificateDer::from).collect();
+        let archive = Pkcs12Archive::from_pkcs12(p12, password)
+            .inspect_err(|err| error!("Read cert error: {err}"))
+            .ok()?;
+        let Some(key_der) = archive.keys.first().map(|bag| bag.key.as_der().to_vec()) else {
+            error!("Cert missing private key");
+            return None;
+        };
+        let key = PrivatePkcs8KeyDer::from(key_der).into();
+        let certs = archive
+            .certs
+            .into_iter()
+            .map(|bag| bag.cert.as_der().to_vec())
+            .map(CertificateDer::from)
+            .collect();
 
         Some(ParsedCert { certs, key })
     }

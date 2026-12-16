@@ -207,6 +207,7 @@ impl RPCClient {
             .and_then(|res| async { res.error_for_status() })
             .and_then(|res| res.bytes())
             .await
+            .inspect_err(|err| error!("Download cert error: {err}"))
             .ok()
             .and_then(|data| ParsedCert::from_p12(&data, &self.key))
     }
