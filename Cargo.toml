@@ -78,6 +78,11 @@ tauri-winres = "0.3.6"
 
 [patch.crates-io]
 rustls = { git = "https://github.com/james58899/rustls.git", tag = "0.23.46-patch" }
+# 0.6.3 + one fix: MacData's `iterations` is OPTIONAL with DEFAULT 1 (RFC 7292 B.2),
+# which is what the tracker's PKCS#12 needs — it omits the field, and 0.6.3 rejects
+# the whole PFX when it is missing. Upstream's fix (hjiayz/p12#15) is unmerged, so the
+# crate is vendored; delete vendor/p12 and this line when a release carries it.
+p12 = { path = "vendor/p12" }
 
 [profile.release]
 lto = true
