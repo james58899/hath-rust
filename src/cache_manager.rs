@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     fmt::Display,
-    fs::Metadata,
+    fs::{FileTimes, Metadata, set_times},
     io::Error,
     path::{Path, PathBuf},
     sync::{
@@ -17,7 +17,7 @@ use bytes::Bytes;
 use chrono::{DateTime, TimeDelta, Utc};
 use const_hex::decode_to_array;
 use filesize::{file_real_size, file_real_size_fast};
-use filetime::{FileTime, set_file_mtime};
+use filetime::FileTime;
 use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 use log::{debug, error, info, warn};
 use mime::Mime;
@@ -244,7 +244,7 @@ impl CacheManager {
 
         // Skip hash check if file is recently accessed
         let one_week_ago = SystemTime::now() - Duration::from_secs(60 * 60 * 24 * 7);
-        if FileTime::from_last_modification_time(&metadata) >= one_week_ago.into() {
+        if metadata.modified().is_ok_and(|time| time >= one_week_ago) {
             // Handle offset for range request
             if let Some(offset) = offset
                 && offset != 0
@@ -419,7 +419,7 @@ impl CacheManager {
     async fn mark_recently_accessed(&self, info: &CacheFileInfo) {
         let path = info.to_path(&self.cache_dir);
         let _ = spawn_blocking(move || {
-            if let Err(err) = set_file_mtime(&path, FileTime::now()) {
+            if let Err(err) = set_times(&path, FileTimes::new().set_modified(SystemTime::now())) {
                 error!("Update cache file time error: path={:?}, err={}", path, err);
             }
         })
@@ -552,7 +552,7 @@ impl CacheManager {
 
                     // Update cache state
                     if let Some(size) = async_filesize_fast(&path, &metadata).await {
-                        let mtime = FileTime::from_last_modification_time(&metadata).unix_seconds();
+                        let mtime = metadata.modified().map_or_else(|_| FileTime::now(), FileTime::from).unix_seconds();
                         let mut cache_state = self.cache_state.lock();
                         let state = cache_state.entry(info.static_range()).or_default();
                         state.add_file(size);
@@ -663,7 +663,7 @@ impl CacheManager {
                     };
 
                     if metadata.is_file() {
-                        Some((entry, FileTime::from_last_modification_time(&metadata), metadata))
+                        Some((entry, metadata.modified().map_or_else(|_| FileTime::now(), FileTime::from), metadata))
                     } else {
                         None
                     }
