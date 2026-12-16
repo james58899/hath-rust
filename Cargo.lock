@@ -2679,7 +2679,7 @@ dependencies = [
  "log",
  "mime",
  "p12-keystore",
- "parking_lot 0.12.5",
+ "parking_lot 0.13.0",
  "pin-project-lite",
  "prometheus-client",
  "quinn",
