@@ -1,6 +1,6 @@
 [package]
 name = "hath-rust"
-version = "1.19.0"
+version = "1.19.1"
 edition = "2024"
 rust-version = "1.99"
 description = "The unofficial Hentai@Home client written in Rust."
